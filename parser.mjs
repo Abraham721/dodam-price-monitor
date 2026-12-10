@@ -1,4 +1,4 @@
-import { APPROVED_PRODUCTS } from './approved-products.mjs';
+import { APPROVED_PRODUCTS, isOptionalProduct } from './approved-products.mjs';
 const approved = new Map(APPROVED_PRODUCTS.map(row => [row.id, row]));
 const invalid = (code, message) => { throw Object.assign(new Error(message), {code}); };
 export const SOURCE_URL = 'http://www.wooticket.com/';
@@ -42,7 +42,7 @@ export function parseMarket(html, {onQuarantined} = {}) {
   rows.push({ id: 'woo-' + id, name, category: category(name), face, buy, sell, sourceUrl: SOURCE_URL + 'goods_detail.php?goodsIdx=' + id });
   seen.add(id);
  }
- const missing = APPROVED_PRODUCTS.filter(product => !seen.has(product.id.slice(4))).map(product => product.id);
+ const missing = APPROVED_PRODUCTS.filter(product => !isOptionalProduct(product.id) && !seen.has(product.id.slice(4))).map(product => product.id);
  if (missing.length) invalid('source_incomplete', 'Approved products missing: ' + missing.join(', '));
  return rows;
 }

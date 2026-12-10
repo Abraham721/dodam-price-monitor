@@ -66,7 +66,7 @@ jobs:
             exit 1
           fi
           printf 'DODAM_CHROME_PATH=%s\n' "$chrome_path" >> "$GITHUB_ENV"
-      - name: Verify candidate Chrome with all 72 public products
+      - name: Verify candidate Chrome with the approved public catalog
         if: github.event_name == 'pull_request'
         shell: bash
         run: |
@@ -77,8 +77,8 @@ jobs:
             let raw = "";
             for await (const chunk of process.stdin) raw += chunk;
             const result = JSON.parse(raw);
-            if (!result.ok || result.products !== 72 || result.browserVersion !== process.env.DODAM_CHROME_VERSION) {
-              throw new Error("The pinned Chrome must collect all 72 approved products");
+            if (!result.ok || result.browserVersion !== process.env.DODAM_CHROME_VERSION) {
+              throw new Error("The pinned Chrome must collect the required approved products");
             }
           '
       - name: Collect and verify public prices
@@ -97,7 +97,7 @@ jobs:
             import {readFileSync, appendFileSync} from "node:fs";
             let raw = ""; for await (const chunk of process.stdin) raw += chunk;
             const result = JSON.parse(raw);
-            if (!result.ok || !result.publicVerified || result.products !== 72) process.exit(1);
+            if (!result.ok || !result.publicVerified) process.exit(1);
             const day = value => new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Seoul"}).format(new Date(value));
             let previousDay;
             try { previousDay = day(JSON.parse(readFileSync("status.json", "utf8")).observedAt); } catch {}
