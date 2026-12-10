@@ -1,11 +1,20 @@
 import {createHash} from 'node:crypto';
 import {appendFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
-import {APPROVED_PRODUCTS} from './approved-products.mjs';
+import {APPROVED_PRODUCTS, isOptionalProduct} from './approved-products.mjs';
 
 const REPOSITORY = 'Abraham721/dodam-price-monitor';
 export const MAX_HEALTH_AGE_MS = 12 * 60 * 1000;
 const safe = value => String(value).replace(/[`<>@]/g, '').slice(0,400);
+
+function validPublicCatalog(rows) {
+  if (!Array.isArray(rows)) return false;
+  const liveById = new Map(rows.map(row => [row?.id, row]));
+  if (liveById.size !== rows.length) return false;
+  const approvedById = new Map(APPROVED_PRODUCTS.map(product => [product.id, product]));
+  return rows.every(row => row && approvedById.has(row.id) && approvedById.get(row.id).face === row.face)
+    && APPROVED_PRODUCTS.every(product => isOptionalProduct(product.id) || liveById.has(product.id));
+}
 
 export function assessHealth(live, {now=Date.now(), error, snapshot}={}) {
   const problems=[];
@@ -14,8 +23,8 @@ export function assessHealth(live, {now=Date.now(), error, snapshot}={}) {
     const age=now-Date.parse(live.fetchedAt);
     if (!Number.isFinite(age)||age < -60000||age>MAX_HEALTH_AGE_MS||live.status!=='fresh'||live.pricesExpired)
       problems.push({code:'prices_not_fresh',message:'최신 가격 확인이 12분 이상 지연되었거나 가격이 만료됐습니다.'});
-    if (live.integrationStatus!=='connected'||!Array.isArray(live.rows)||live.rows.length!==APPROVED_PRODUCTS.length||APPROVED_PRODUCTS.some(p=>!live.rows.some(r=>r.id===p.id&&r.face===p.face)))
-      problems.push({code:'public_catalog_mismatch',message:'공개 상품 목록이 검토된 72개 목록과 다릅니다.'});
+    if (live.integrationStatus!=='connected'||!validPublicCatalog(live.rows))
+      problems.push({code:'public_catalog_mismatch',message:'공개 상품 목록이 검토된 상품 기준과 다릅니다.'});
     if (Array.isArray(live.rows)&&live.rows.some(row=>!row.buy&&!row.sell||[row.buy,row.sell].some(q=>q&&(!Number.isSafeInteger(q.price)||q.price<=0))))
       problems.push({code:'public_prices_missing',message:'공개 상품의 가격이 비어 있거나 올바른 금액이 아닙니다.'});
   }
@@ -49,7 +58,7 @@ export async function reconcileIssue({kind,problems,context,repository=REPOSITOR
   }
   const key=createHash('sha256').update(JSON.stringify(problems)).digest('hex');
   if(issue?.body?.includes(marker+key+' -->'))return {action:'unchanged',number:issue.number};
-  const body=marker+key+' -->\n<!-- dodam-observed:'+(context.lastObservedAt||'')+' -->\n'+(kind==='outage'?'가격연동 확인이 필요합니다. 30분 만료 보호는 유지됩니다.':'아래 신규 상품은 자동 등록하지 않았습니다. 기존 72개 상품의 가격연동은 계속됩니다.')+
+  const body=marker+key+' -->\n<!-- dodam-observed:'+(context.lastObservedAt||'')+' -->\n'+(kind==='outage'?'가격연동 확인이 필요합니다. 30분 만료 보호는 유지됩니다.':'아래 신규 상품은 자동 등록하지 않았습니다. 검증된 상품의 가격연동은 계속됩니다.')+
     '\n\n'+problems.map(p=>'- '+safe(p.message)).join('\n')+
     '\n\n마지막 공개 가격 확인: '+safe(context.lastObservedAt||'조회 불가')+
     '\n확인 실행: https://github.com/'+repository+'/actions/runs/'+safe(context.runId||'')+

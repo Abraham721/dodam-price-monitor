@@ -361,3 +361,6 @@ export const APPROVED_PRODUCTS = Object.freeze([
     "face": 100000
   }
 ].map(Object.freeze));
+
+// An approved product can be temporarily absent from the source price table.
+export const isOptionalProduct = (id) => id === 'woo-162' || id === 'woo-163';
