@@ -1,12 +1,12 @@
 {
   "ok": true,
   "mode": "sync",
-  "observedAt": "2026-12-31T15:03:02.356Z",
+  "observedAt": "2027-01-01T15:05:01.131Z",
   "products": 70,
   "revision": 302,
   "changed": false,
   "publicVerified": true,
-  "publicFetchedAt": "2026-12-31T15:03:02.356Z",
+  "publicFetchedAt": "2027-01-01T15:05:01.131Z",
   "quarantinedProducts": [
     {
       "id": "woo-147",
